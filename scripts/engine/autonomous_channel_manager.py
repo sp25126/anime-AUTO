@@ -13,6 +13,7 @@ Runs autonomously (Colab, Kaggle, GitHub Actions, or Local) to:
 import os
 import sys
 import json
+import re
 import time
 import datetime
 import subprocess
@@ -104,10 +105,11 @@ class AutonomousChannelManager:
             s_winner = self.sound_radar.discover_hottest_viral_sound(history=recent_themes)
             if s_winner and s_winner.get("sound_name"):
                 s_name = s_winner["sound_name"]
+                safe_key = re.sub(r"[^a-z0-9_]+", "_", s_name.lower()).strip("_")[:48] or "viral_sound"
                 print(f"[Dynamic Discovery] 🎵 Active viral audio selected for {group}: '{s_name}'")
                 return {
                     "type": "VIRAL_SOUND_THEME",
-                    "key": f"sound_{s_name.replace(' ', '_').lower()}",
+                    "key": f"sound_{safe_key}",
                     "data": {
                         "theme_name": f"{s_name} Viral Anime Edit",
                         "franchise": s_name,
@@ -129,14 +131,15 @@ class AutonomousChannelManager:
             trending_roster = self.trend_gate.fetch_live_trending_anime_roster(limit=15)
             recent_shows = [s.lower() for s in self.state.get("recent_franchises", [])]
             for show in trending_roster:
-                t_name = show["anime"]
-                if t_name.lower() not in recent_shows:
-                    print(f"[Dynamic Discovery] 📺 Live trending anime selected for {group}: '{t_name}'")
-                    chars = show.get("characters", [])
-                    main_char = chars[0] if chars else t_name
-                    return {
-                        "type": "ANIME_SHOW",
-                        "key": f"anime_{t_name.replace(' ', '_').lower()}",
+                    t_name = show["anime"]
+                    if t_name.lower() not in recent_shows:
+                        print(f"[Dynamic Discovery] 📺 Live trending anime selected for {group}: '{t_name}'")
+                        chars = show.get("characters", [])
+                        main_char = chars[0] if chars else t_name
+                        safe_anime_key = re.sub(r"[^a-z0-9_]+", "_", t_name.lower()).strip("_")[:48] or "trending_anime"
+                        return {
+                            "type": "ANIME_SHOW",
+                            "key": f"anime_{safe_anime_key}",
                         "data": {
                             "theme_name": f"{t_name} Peak Moments",
                             "franchise": t_name,
@@ -227,7 +230,6 @@ class AutonomousChannelManager:
             print(f"[Vision AI] Group B Clip Intensity Score: {clip_eval.get('score', 8.0)}/10")
 
             sys.path.append(os.path.join(WORKSPACE_ROOT, "remotion"))
-            sys.path.append(os.path.join(WORKSPACE_ROOT, "scripts"))
             try:
                 from render_rotate_pipeline import render_rotate_phone_master
                 rendered = render_rotate_phone_master(

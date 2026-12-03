@@ -26,7 +26,8 @@ except ImportError:
 NON_ANIME_MUSIC_KEYWORDS = [
     "bhajan", "aarti", "chalisa", "ramayana", "hanuman", "krishna", "sitaram",
     "shree ram", "mantra", "katha", "stotra", "devotional", "movie scene", "trailer",
-    "dialogue", "speech", "interview", "podcast", "vlog", "prank", "news"
+    "dialogue", "speech", "interview", "podcast", "vlog", "prank", "news",
+    "how to", "tutorial", "preset", "xml", "material pack", "upload viral", "compilation"
 ]
 
 class ViralSoundRadar:
@@ -100,7 +101,9 @@ class ViralSoundRadar:
                     d = json.loads(line)
                     title = d.get("title") or ""
                     cleaned = re.sub(r"[\(\[\{].*?[\)\]\}]", "", title)
-                    cleaned = re.sub(r"(amv|edit|4k|60fps|shorts|status|tiktok|reels|anime)", "", cleaned, flags=re.IGNORECASE).strip(" -|#")
+                    cleaned = re.split(r"[|#]", cleaned)[0]
+                    cleaned = re.sub(r"\b(amv|edit|4k|60fps|shorts|status|tiktok|reels|anime|audio|audios)\b", "", cleaned, flags=re.IGNORECASE)
+                    cleaned = re.sub(r"\s+", " ", cleaned).strip(" -|#@!.,:;")
                     if len(cleaned) >= 3 and self.is_clean_sound_candidate(cleaned):
                         discovered.append({
                             "sound_name": cleaned,
@@ -168,12 +171,18 @@ class ViralSoundRadar:
             "candidates": top_candidates
         }
 
+    def _normalize_key(self, text: str) -> str:
+        s = text.lower().strip()
+        if s.startswith("sound_"):
+            s = s[6:]
+        return re.sub(r"[\s_]+", "", s)
+
     def discover_hottest_viral_sound(self, history: List[str] = None) -> Optional[Dict[str, Any]]:
         """
         Main Sound-First discovery:
         Scans charts and requires genuine anime edits to exist before selecting.
         """
-        history = [h.lower() for h in (history or [])]
+        norm_history = {self._normalize_key(h) for h in (history or []) if h}
         print("\n==================================================================")
         print("🎵 VIRAL SOUND RADAR: SCANNING LIVE INTERNET CHARTS & ANIME BUZZ")
         print("==================================================================")
@@ -191,7 +200,7 @@ class ViralSoundRadar:
 
         print(f"[Sound Radar] Gathered {len(raw_candidates)} clean candidate tracks.")
 
-        unvisited = [s for s in raw_candidates if s["sound_name"].lower() not in history][:8]
+        unvisited = [s for s in raw_candidates if self._normalize_key(s["sound_name"]) not in norm_history][:8]
         if not unvisited and raw_candidates:
             unvisited = raw_candidates[:5]
 
