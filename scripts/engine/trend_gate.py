@@ -145,10 +145,11 @@ class IntelligentTrendGate:
         candidates = []
         for a in live_roster:
             anime_title = a["anime"]
-            if anime_title.lower() in history:
+            micro_id = f"micro_{anime_title.replace(' ', '_').lower()}"
+            if anime_title.lower() in history or micro_id in history:
                 continue
             candidates.append({
-                "id": f"micro_{anime_title.replace(' ', '_').lower()}",
+                "id": micro_id,
                 "name": f"{anime_title} Peak Moments",
                 "franchise": anime_title,
                 "mode": "MICRO_FRANCHISE",
@@ -185,8 +186,13 @@ class IntelligentTrendGate:
                 })
 
         scored_results = []
-        # Probe top candidates
-        for item in candidates[:8]:
+        # Probe top 4 micro-franchises + up to 4 macro themes so both scales compete
+        micro_cands = [c for c in candidates if c.get("mode") == "MICRO_FRANCHISE"]
+        macro_cands = [c for c in candidates if c.get("mode") == "MACRO_THEME"]
+        import random
+        random.shuffle(micro_cands)
+        probe_pool = micro_cands[:4] + macro_cands[:4]
+        for item in probe_pool:
             print(f"  • Probing velocity for: '{item['probe_query']}' ({item['mode']})...")
             velocity = self.probe_trend_velocity(item["probe_query"])
             print(f"    -> Average Velocity: {int(velocity):,} views/video")
@@ -201,6 +207,12 @@ class IntelligentTrendGate:
         if scored_results:
             winner = scored_results[0]["item"]
             winner_velocity = scored_results[0]["velocity"]
+            # If top micro-franchise has 0 velocity, prefer a dynamic MACRO_THEME instead of an unedited show
+            if winner_velocity == 0:
+                macro_cands = [r["item"] for r in scored_results if r["item"].get("mode") == "MACRO_THEME"]
+                if macro_cands:
+                    import random
+                    winner = random.choice(macro_cands)
             print("------------------------------------------------------------------")
             print(f"🏆 TREND WINNER DETECTED: {winner['name']}")
             print(f"   Mode: {winner['mode']}")
